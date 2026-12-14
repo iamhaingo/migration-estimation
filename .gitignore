@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+runs/
+.ipynb_checkpoints/
+.DS_Store
+data/hdx_cache/
