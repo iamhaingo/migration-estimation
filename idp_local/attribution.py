@@ -1,4 +1,4 @@
-"""Section 13: block permutation, SHAP values, SHAP dependence summary."""
+"""Section 13: block permutation, SHAP values, SHAP dependence helpers."""
 
 from typing import Dict, List, Optional, Tuple
 
@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import shap
 import xgboost as xgb
-from scipy import stats
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import r2_score
@@ -15,7 +14,7 @@ from .config import Config
 from .core import ModelResults, SplitDataset, _note
 from .models import _rmse, ensemble_test_pred
 
-__all__ = ["compute_block_permutation", "ensure_shap", "summarize_shap_dependence"]
+__all__ = ["compute_block_permutation", "ensure_shap"]
 
 
 _MODALITY_BLOCKS: Dict[str, List[str]] = {
@@ -144,80 +143,3 @@ def _dominant_interaction(X_phys: np.ndarray, y_shap: np.ndarray,
         return abs(float(np.corrcoef(a, y_shap)[0, 1]))
     ci = max(others, key=_absr)
     return ci, _absr(ci)
-
-
-def summarize_shap_dependence(sv: np.ndarray, X_phys: np.ndarray,
-                              fn: List[str],
-                              sat_feats: List[str]) -> List[dict]:
-    """Shape, sign change and main interaction of each satellite feature's SHAP curve."""
-    out: List[dict] = []
-    order = sorted((fn.index(f) for f in sat_feats),
-                   key=lambda i: -np.abs(sv[:, i]).mean())
-    for fi in order:
-        x, y = X_phys[:, fi], sv[:, fi]
-        d: dict = {
-            "feature":  fn[fi],
-            "mean_abs": float(np.abs(y).mean()),
-            "rho": (float(stats.spearmanr(x, y).correlation)
-                    if np.std(x) > 1e-12 and np.std(y) > 1e-12 else float("nan")),
-        }
-        centers, med, (x_lo, x_hi) = _running_median(x, y)
-        d["x_lo"], d["x_hi"] = x_lo, x_hi
-        if centers is None:
-            cs = ms = np.array([])
-        else:
-            keep   = np.isfinite(med)
-            cs, ms = centers[keep], med[keep]
-        d.update(x_zero=None, n_cross=0, pct_pos_below=None,
-                 pct_pos_above=None, median_sign=None)
-        if len(ms) >= 2:
-            sgn   = np.sign(ms)
-            cross = [k for k in range(len(ms) - 1) if sgn[k] * sgn[k + 1] < 0]
-            d["n_cross"] = len(cross)
-            if cross:
-                k  = cross[0]
-                # Linear interpolation of the first zero crossing
-                x0 = cs[k] + (cs[k + 1] - cs[k]) * (0 - ms[k]) / (ms[k + 1] - ms[k])
-                d["x_zero"] = float(x0)
-                if np.any(x < x0):
-                    d["pct_pos_below"] = float(100 * np.mean(y[x < x0] > 0))
-                if np.any(x >= x0):
-                    d["pct_pos_above"] = float(100 * np.mean(y[x >= x0] > 0))
-            elif np.all(ms > 0):
-                d["median_sign"] = "positive"
-            elif np.all(ms < 0):
-                d["median_sign"] = "negative"
-        d["shape"], d["net_shift"] = "—", None
-        if len(ms) >= 3:
-            amp = float(ms.max() - ms.min())
-            d["net_shift"] = float(ms[-1] - ms[0])
-            dif  = np.diff(ms)
-            # Monotonicity index: 1 when the curve only rises or only falls, near 0 when it goes
-            # back and forth
-            mono = abs(float(dif.sum())) / (float(np.abs(dif).sum()) + 1e-12)
-            # Curves that move less than the noise level, or less than 15% of the mean |SHAP|, count
-            # as flat
-            noise_amp = 6.5 * float(np.std(y)) / max(np.sqrt(len(y) / 12.0), 1.0)
-            if amp < max(noise_amp, 0.15 * (d["mean_abs"] + 1e-12)):
-                d["shape"] = "≈ flat"
-            elif mono >= 0.7:
-                mid = len(ms) // 2
-                r1, r2 = ms[mid] - ms[0], ms[-1] - ms[mid]
-                # Saturating: the second half of the curve changes less than a quarter as much as
-                # the first half
-                sat = abs(r1) > 1e-12 and abs(r2) < 0.25 * abs(r1)
-                d["shape"] = (("monotonic ↑" if dif.sum() > 0 else "monotonic ↓")
-                              + (", saturating" if sat else ""))
-            else:
-                d["shape"] = "non-monotonic"
-        # int_gap: mean SHAP where the interacting feature is at or above its median, minus the mean
-        # below it
-        d.update(int_feature=None, int_absr=None, int_gap=None)
-        ci, absr = _dominant_interaction(X_phys, y, fi)
-        if ci is not None:
-            d["int_feature"], d["int_absr"] = fn[ci], absr
-            hi = X_phys[:, ci] >= np.median(X_phys[:, ci])
-            if 0 < hi.sum() < len(hi):
-                d["int_gap"] = float(y[hi].mean() - y[~hi].mean())
-        out.append(d)
-    return out

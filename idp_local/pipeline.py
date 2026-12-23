@@ -24,7 +24,7 @@ from .idu_eval import run_idu_evaluation
 __all__ = ["run_pipeline", "load_outputs", "run_models", "run_case_studies"]
 
 
-# Keys every saved run (outputs.pkl) must contain; load_outputs() and the report bundle check them
+# Keys every saved run (outputs.pkl) must contain; load_outputs() checks them
 _RUN_RECORDS = ("config", "run", "run_dir", "ds", "split", "models", "sat_features",
                 "ns_features", "collinearity", "boot", "boot_meta", "iso3_cv", "best_tag",
                 "selection", "block_perm", "run_notes")

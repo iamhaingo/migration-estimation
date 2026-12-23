@@ -17,7 +17,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .config import Config
-from .core import ModelResults, SplitDataset, TARGET_LABEL, to_persons
+from .core import ModelResults, SplitDataset, TARGET_LABEL
 from .splits import _cv_groups
 
 __all__ = ["train_ridge", "train_xgboost", "train_random_forest", "ensemble_test_pred", "compute_bootstrap_distributions", "cross_validate_iso3", "evaluate_iso3_cv", "select_best_model"]
@@ -202,18 +202,6 @@ def ensemble_test_pred(r: ModelResults) -> np.ndarray:
     if r.test_pred is None:
         r.test_pred = np.mean([m.predict(r.X_test) for m in r.fitted_models], axis=0)
     return r.test_pred
-
-
-def _log_raw_metrics(y_log: np.ndarray, pred_log: np.ndarray) -> dict:
-    """Hold-out metrics on the log1p scale and in persons."""
-    # Back-transform to persons for the raw-scale metrics (predictions are capped, observations are
-    # not)
-    ye, pe = to_persons(y_log, clip=False), to_persons(pred_log)
-    err = np.abs(ye - pe)
-    return {"rmse_log": _rmse(y_log, pred_log), "mae_log": mean_absolute_error(y_log, pred_log),
-            "r2_log": r2_score(y_log, pred_log), "rmse_raw": _rmse(ye, pe),
-            "mae_raw": float(err.mean()), "medae_raw": float(np.median(err)),
-            "r2_raw": r2_score(ye, pe)}
 
 
 def _bootstrap_draws(split: SplitDataset, cfg: Config) -> Tuple[List[np.ndarray], dict]:

@@ -11,7 +11,7 @@ from statsmodels.stats.outliers_influence import variance_inflation_factor
 from .config import Config
 from .core import RawDataset, SplitDataset
 
-__all__ = ["CV_GROUPING", "split_data", "drop_correlated_features"]
+__all__ = ["split_data", "drop_correlated_features"]
 
 
 def _holdout_indices(gdf: pd.DataFrame, cfg: Config) -> Tuple[np.ndarray, np.ndarray]:
@@ -24,13 +24,8 @@ def _holdout_indices(gdf: pd.DataFrame, cfg: Config) -> Tuple[np.ndarray, np.nda
     return tr, te
 
 
-# Label of the CV grouping, shown in the report (folds are grouped by the month-year in which the
-# event started)
-CV_GROUPING = "month-year of `Start date`"
-
-
 def _cv_groups(df_train: pd.DataFrame) -> np.ndarray:
-    """Group label of each training record for the main CV (see CV_GROUPING)."""
+    """Group label of each training record for the main CV: the month-year the event started."""
     # "YYYY-MM" of the start date: all records that start in the same month fall in the same fold
     return pd.to_datetime(df_train["Start date"]).dt.strftime("%Y-%m").to_numpy()
 

@@ -19,7 +19,7 @@ def _now() -> str:
 
 
 def _note(notes: List[dict], level: str, stage: str, message: str) -> None:
-    """Record a run note (shown in the report); print it if it is a warning."""
+    """Record a run note; print it if it is a warning."""
     notes.append({"level": level, "stage": stage, "message": message, "time": _now()})
     if level == "warn":
         print(f"  [{level}] {stage}: {message}")
@@ -30,7 +30,6 @@ def _note(notes: List[dict], level: str, stage: str, message: str) -> None:
 TARGET_LABEL = "log1p"
 TARGET_AXIS  = "log1p(displaced persons)"
 _LOG_CAP     = 20.0
-_PERSON_CAP  = float(np.expm1(_LOG_CAP))
 
 
 def to_persons(z, *, clip: bool = True) -> np.ndarray:
